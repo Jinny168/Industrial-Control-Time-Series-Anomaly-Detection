@@ -71,7 +71,7 @@
 ## 6. 可复现命令
 
 ```bash
-python scripts/run_main_experiment.py  # SIM_SEED=42
+python scripts/run_main_experiment.py --seed 42
 ```
 
 依赖：numpy 2.3.5 / pandas 2.3.3 / scipy 1.16.3 / scikit-learn 1.7.2；
