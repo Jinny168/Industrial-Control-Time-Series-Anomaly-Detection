@@ -1,0 +1,195 @@
+{
+  "experiment": "融合北斗时间戳与保形置信度的工控时序异常检测方法",
+  "note": "全部数据为脚本内显式参数合成的仿真数据；不来自真实油气现场，不含真实站场坐标与关键参数。",
+  "config": {
+    "seed": 46,
+    "N": 20000,
+    "D": 12,
+    "D_timing": 3,
+    "n_train": 8000,
+    "n_calib": 4000,
+    "alpha": 0.1,
+    "coverage_target": 0.9,
+    "n_estimators": 200,
+    "pca_components": 11,
+    "k_consec": 3,
+    "w_cooc": 10
+  },
+  "data": {
+    "behavior_windows": [
+      {
+        "kind": "step",
+        "start": 4000,
+        "end": 4400,
+        "dims": [
+          2,
+          5
+        ],
+        "amp": 4.0,
+        "desc": "阶跃"
+      },
+      {
+        "kind": "ramp",
+        "start": 9000,
+        "end": 9600,
+        "dims": [
+          7,
+          9
+        ],
+        "amp": 5.0,
+        "desc": "斜坡"
+      },
+      {
+        "kind": "pulse_drift",
+        "start": 15000,
+        "end": 15400,
+        "dims": [
+          0,
+          3,
+          10
+        ],
+        "amp": 3.5,
+        "desc": "脉冲/漂移"
+      },
+      {
+        "kind": "coupled",
+        "start": 18000,
+        "end": 18600,
+        "dims": [
+          1,
+          4,
+          8
+        ],
+        "amp": 4.2,
+        "desc": "同窗相邻错位"
+      }
+    ],
+    "timing_windows": [
+      {
+        "kind": "step_pull",
+        "start": 6000,
+        "end": 6500,
+        "desc": "阶跃拉偏",
+        "params": {
+          "clk": 6.0,
+          "cn0": -6.0,
+          "pr": 5.0
+        }
+      },
+      {
+        "kind": "ramp_pull",
+        "start": 11000,
+        "end": 11700,
+        "desc": "斜坡拉偏",
+        "params": {
+          "clk_rate": 7.0,
+          "pr_rate": 4.0
+        }
+      },
+      {
+        "kind": "holdover_jitter",
+        "start": 17000,
+        "end": 17400,
+        "desc": "守时切换抖动",
+        "params": {
+          "clk_mult": 9.0,
+          "pr_mult": 8.0
+        }
+      },
+      {
+        "kind": "step_pull",
+        "start": 18000,
+        "end": 18600,
+        "desc": "同窗时标拉偏",
+        "params": {
+          "clk": 7.0,
+          "cn0": -7.0,
+          "pr": 6.0
+        }
+      }
+    ],
+    "n_normal": 16400,
+    "n_anomalous": 3600,
+    "n_train": 8000,
+    "n_calib": 4000,
+    "n_test": 8000,
+    "test_anomalous": 3600
+  },
+  "conformal": {
+    "q_conf": 0.028005,
+    "dyn_threshold": 0.028005,
+    "empirical_coverage": 0.9007,
+    "coverage_target": 0.9,
+    "n_p_lt_alpha": 2848
+  },
+  "rule_layer": {
+    "n_l1": 261,
+    "n_l2": 878,
+    "n_l3": 1709,
+    "n_cooc": 1709
+  },
+  "main": {
+    "auc": 0.8332,
+    "precision": 0.8883,
+    "recall": 0.6383,
+    "f1": 0.7428,
+    "far": 0.0657,
+    "tp": 2298,
+    "fp": 289,
+    "tn": 4111,
+    "fn": 1302,
+    "detected_windows": 8,
+    "total_windows": 8,
+    "mean_delay_samples": 9.12,
+    "max_delay_samples": 34
+  },
+  "ablations": {
+    "w/o timing features": {
+      "auc": 0.5789,
+      "precision": 0.9537,
+      "recall": 0.1317,
+      "f1": 0.2314,
+      "far": 0.0052,
+      "tp": 474,
+      "fp": 23,
+      "tn": 4377,
+      "fn": 3126,
+      "detected_windows": 8,
+      "total_windows": 8,
+      "mean_delay_samples": 96.25,
+      "max_delay_samples": 388
+    },
+    "w/o conformal calibration": {
+      "auc": 0.8332,
+      "precision": 0.8889,
+      "recall": 0.6356,
+      "f1": 0.7412,
+      "far": 0.065,
+      "tp": 2288,
+      "fp": 286,
+      "tn": 4114,
+      "fn": 1312,
+      "detected_windows": 8,
+      "total_windows": 8,
+      "mean_delay_samples": 9.12,
+      "max_delay_samples": 34,
+      "fixed_threshold": 0.029175
+    },
+    "w/o rule layer": {
+      "auc": 0.8332,
+      "precision": 0.8466,
+      "recall": 0.6697,
+      "f1": 0.7478,
+      "far": 0.0993,
+      "tp": 2411,
+      "fp": 437,
+      "tn": 3963,
+      "fn": 1189,
+      "detected_windows": 8,
+      "total_windows": 8,
+      "mean_delay_samples": 6.12,
+      "max_delay_samples": 28
+    }
+  },
+  "runtime_sec": 4.41
+}
