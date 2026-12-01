@@ -1,3 +1,5 @@
+# Core reference path (Python 3.11+).
+# Optional nonconform/RTAMT adapters: see requirements-backends.txt.
 numpy==2.3.5
 pandas==2.3.3
 scipy==1.16.3

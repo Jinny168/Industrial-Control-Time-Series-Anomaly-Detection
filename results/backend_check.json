@@ -1,0 +1,94 @@
+{
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "reference": {
+    "pvalues": "numpy",
+    "rules": "numpy"
+  },
+  "optional": {
+    "pvalues": "nonconform",
+    "rules": "rtamt"
+  },
+  "per_seed": [
+    {
+      "seed": 42,
+      "match": true,
+      "n_differences": 0,
+      "differences": [],
+      "main": {
+        "auc": 0.8635,
+        "f1": 0.7624,
+        "far": 0.0666,
+        "mean_delay_samples": 4.38
+      },
+      "coverage": 0.8895
+    },
+    {
+      "seed": 43,
+      "match": true,
+      "n_differences": 0,
+      "differences": [],
+      "main": {
+        "auc": 0.9088,
+        "f1": 0.8159,
+        "far": 0.0523,
+        "mean_delay_samples": 7.0
+      },
+      "coverage": 0.9093
+    },
+    {
+      "seed": 44,
+      "match": true,
+      "n_differences": 0,
+      "differences": [],
+      "main": {
+        "auc": 0.8861,
+        "f1": 0.7846,
+        "far": 0.055,
+        "mean_delay_samples": 17.5
+      },
+      "coverage": 0.9116
+    },
+    {
+      "seed": 45,
+      "match": true,
+      "n_differences": 0,
+      "differences": [],
+      "main": {
+        "auc": 0.8993,
+        "f1": 0.7907,
+        "far": 0.0582,
+        "mean_delay_samples": 9.0
+      },
+      "coverage": 0.9118
+    },
+    {
+      "seed": 46,
+      "match": true,
+      "n_differences": 0,
+      "differences": [],
+      "main": {
+        "auc": 0.8332,
+        "f1": 0.7428,
+        "far": 0.0657,
+        "mean_delay_samples": 9.12
+      },
+      "coverage": 0.9007
+    }
+  ],
+  "match": true,
+  "rtklib_csv": {
+    "csv": "examples/rtklib_timing_sample.csv",
+    "rows": 12,
+    "feature_shape": [
+      12,
+      6
+    ],
+    "finite": true
+  }
+}

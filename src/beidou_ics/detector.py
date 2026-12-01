@@ -12,16 +12,23 @@
 
 运行：
   python scripts/run_main_experiment.py --seed 42
+  # 可选后端（需 Python 3.11-3.12，见 requirements-backends.txt）
+  python scripts/run_main_experiment.py --seed 42 \
+      --pvalue-backend nonconform --rule-backend rtamt
+
+参考路径只依赖 NumPy/SciPy/scikit-learn；nonconform 与 RTAMT 作为可选
+薄适配层接入，不改变数据、模型或报告口径。
 """
 import json
 import os
 import time
 import numpy as np
-import pandas as pd
 from scipy.stats import gaussian_kde
 from sklearn.decomposition import PCA
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import roc_auc_score, precision_score, recall_score, f1_score
+
+from . import backends
 
 # ============================================================
 # 0. 全局配置（所有随机种子与参数显式固定，保证可复现）
@@ -191,8 +198,18 @@ def rolling_any(flag, k):
     out[k - 1:] = (c[k:] - c[:-k]) >= k
     return out
 
-def rule_layer(fused_flag, beh_flag, tim_flag, k=K_CONSEC, w=W_COOC):
-    """STL 式可审计规则层 -> L0..L3。"""
+def rule_layer(fused_flag, beh_flag, tim_flag, k=K_CONSEC, w=W_COOC,
+               backend="numpy"):
+    """可审计规则层 -> L0..L3。
+
+    默认 ``numpy`` 为向量化参考实现；``rtamt`` 用离散时间 STL 评估同一组
+    公式，二者在 ``scripts/verify_backends.py`` 中逐点比对。
+    """
+    if backend == "rtamt":
+        return backends.rtamt_rule_layer(fused_flag, beh_flag, tim_flag, k=k, w=w)
+    if backend != "numpy":
+        raise ValueError(f"unknown rule backend: {backend!r}")
+
     cons = rolling_any(fused_flag, k)
     c_b = np.concatenate([[0], np.cumsum(beh_flag.astype(int))])
     c_t = np.concatenate([[0], np.cumsum(tim_flag.astype(int))])
@@ -242,7 +259,18 @@ def evaluate(y, alarm, score, idx_test, windows):
 # ============================================================
 # 3. 主实验流程
 # ============================================================
-def main(output_dir=None):
+def main(output_dir=None, pvalue_backend="numpy", rule_backend="numpy"):
+    """运行主实验并返回结果字典。
+
+    ``pvalue_backend``: ``numpy``（参考实现）或 ``nonconform``。
+    ``rule_backend``: ``numpy``（参考实现）或 ``rtamt``。
+    可选后端只替换计算路径，不改变数据与模型；输出指标应与参考路径一致。
+    """
+    if pvalue_backend not in ("numpy", "nonconform"):
+        raise ValueError(f"unknown p-value backend: {pvalue_backend!r}")
+    if rule_backend not in ("numpy", "rtamt"):
+        raise ValueError(f"unknown rule backend: {rule_backend!r}")
+
     out_dir = output_dir or os.environ.get("BEIDOU_OUT_DIR", "results/main")
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
@@ -287,8 +315,14 @@ def main(output_dir=None):
     y_te = y[test_idx]
 
     # --- 保形校准 ---
+    # p 值用于复核和报告；运行点仍由有限样本保形阈值给出，二者只在
+    # 边界并列时可能相差一个点。
     q_conf = conformal_quantile(S_cal, ALPHA)
-    pvals = conformal_pvalues(S_cal, S[test_idx])
+    if pvalue_backend == "nonconform":
+        pvals = backends.nonconform_pvalues(S_cal, S[test_idx],
+                                            alpha=ALPHA, seed=SEED)
+    else:
+        pvals = conformal_pvalues(S_cal, S[test_idx])
     cov_mask = (S[test_idx][y_te == 0] <= q_conf)
     coverage = round(float(cov_mask.mean()), 4)
     dyn_thr = dynamic_threshold_kde(S_cal, q_conf)
@@ -301,12 +335,14 @@ def main(output_dir=None):
     beh_flag = S_beh[test_idx] > q_beh
     tim_flag = S_tim[test_idx] > q_tim
 
-    level, rule_stat = rule_layer(fused_flag, beh_flag, tim_flag)
+    level, rule_stat = rule_layer(fused_flag, beh_flag, tim_flag,
+                                  backend=rule_backend)
     alarm_full = level >= 2
 
     results = {
         "experiment": "融合北斗时间戳与保形置信度的工控时序异常检测方法",
         "note": "全部数据为脚本内显式参数合成的仿真数据；不来自真实油气现场，不含真实站场坐标与关键参数。",
+        "backend": dict(pvalues=pvalue_backend, rules=rule_backend),
         "config": dict(seed=SEED, N=N, D=D, D_timing=D_T, n_train=N_TRAIN,
                        n_calib=N_CALIB, alpha=ALPHA, coverage_target=1 - ALPHA,
                        n_estimators=N_EST, pca_components=PCA_COMP,
@@ -331,7 +367,8 @@ def main(output_dir=None):
     # --- 消融 1：去掉时标特征 ---
     q_b = conformal_quantile(S_beh[calib_idx], ALPHA)
     flag_b = S_beh[test_idx] > q_b
-    lev_b, _ = rule_layer(flag_b, flag_b, np.zeros_like(flag_b))
+    lev_b, _ = rule_layer(flag_b, flag_b, np.zeros_like(flag_b),
+                          backend=rule_backend)
     results["ablations"]["w/o timing features"] = evaluate(
         y_te, lev_b >= 2, S_beh[test_idx], test_idx,
         BEHAVIOR_WINDOWS + TIMING_WINDOWS)
@@ -339,7 +376,8 @@ def main(output_dir=None):
     # --- 消融 2：去掉保形校准（改用训练集分位数固定阈值） ---
     q_nocal = float(np.quantile(S_tr, 1 - ALPHA))
     flag_nc = S[test_idx] > q_nocal
-    lev_nc, _ = rule_layer(flag_nc, beh_flag, tim_flag)
+    lev_nc, _ = rule_layer(flag_nc, beh_flag, tim_flag,
+                           backend=rule_backend)
     results["ablations"]["w/o conformal calibration"] = evaluate(
         y_te, lev_nc >= 2, S[test_idx], test_idx,
         BEHAVIOR_WINDOWS + TIMING_WINDOWS)
@@ -363,6 +401,7 @@ def main(output_dir=None):
                       "ablations": results["ablations"],
                       "runtime_sec": results["runtime_sec"]},
                      ensure_ascii=False, indent=2))
+    return results
 
 def write_markdown(r, out_dir="results/main"):
     c = r["config"]; d = r["data"]; m = r["main"]; cf = r["conformal"]
@@ -380,6 +419,8 @@ def write_markdown(r, out_dir="results/main"):
     A(f"- PCA 主成分 {c['pca_components']}（12→11，保留 1 维重构残差）")
     A(f"- IsolationForest 树数 {c['n_estimators']}（双流融合/行为流/时标流各一）")
     A(f"- 规则层：连续 {c['k_consec']} 拍越界确认；时标与行为异常同现窗口 {c['w_cooc']} 点")
+    b = r.get("backend", {})
+    A(f"- 计算后端：p 值={b.get('pvalues', 'numpy')}，规则层={b.get('rules', 'numpy')}")
     A(f"- 数据分布：正常 {d['n_normal']}，异常 {d['n_anomalous']}，测试集 {d['n_test']}（其中异常 {d['test_anomalous']}）\n")
     A("## 2. 数据生成与注入参数（合成）\n")
     A("行为异常（12 维工控时序，幅值单位为标准差的倍数）：\n")
@@ -420,6 +461,7 @@ def write_markdown(r, out_dir="results/main"):
     A(f"python scripts/run_main_experiment.py --seed {c['seed']}")
     A("```\n")
     A("依赖：numpy 2.3.5 / pandas 2.3.3 / scipy 1.16.3 / scikit-learn 1.7.2；")
+    A("可选：nonconform 2.1（保形 p 值）、RTAMT 0.4.10（STL 规则层）。")
     A("随机种子固定；在相同依赖版本与运行环境下可复现。\n")
     with open(os.path.join(out_dir, "metrics.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(L))

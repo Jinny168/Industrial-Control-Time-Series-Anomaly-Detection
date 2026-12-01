@@ -1,0 +1,10 @@
+# Optional backend environment for scripts/verify_backends.py.
+# Use Python 3.11 or 3.12: RTAMT 0.4.10 does not support Python 3.13,
+# and nonconform requires Python >= 3.11.
+#
+#   python -m pip install -r requirements-backends.txt
+#
+# The core reference path only needs requirements.txt.
+-r requirements.txt
+nonconform==2.1.0
+rtamt==0.4.10

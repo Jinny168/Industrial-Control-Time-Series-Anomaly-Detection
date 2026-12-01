@@ -26,6 +26,18 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Output directory; defaults to results/main/seed_<seed>.",
     )
+    parser.add_argument(
+        "--pvalue-backend",
+        choices=("numpy", "nonconform"),
+        default="numpy",
+        help="Conformal p-value backend (default: numpy reference path).",
+    )
+    parser.add_argument(
+        "--rule-backend",
+        choices=("numpy", "rtamt"),
+        default="numpy",
+        help="L0-L3 rule backend (default: numpy reference path).",
+    )
     return parser.parse_args()
 
 
@@ -36,7 +48,11 @@ def main() -> None:
     # Import after setting SIM_SEED: detector reads the seed at import time.
     from beidou_ics import detector
 
-    detector.main(out_dir)
+    detector.main(
+        out_dir,
+        pvalue_backend=args.pvalue_backend,
+        rule_backend=args.rule_backend,
+    )
 
 
 if __name__ == "__main__":
